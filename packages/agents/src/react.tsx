@@ -1,6 +1,14 @@
 import type { PartySocket } from "partysocket";
 import { usePartySocket } from "partysocket/react";
-import { useCallback, useRef, use, useMemo, useState, useEffect } from "react";
+import {
+  useCallback,
+  useRef,
+  use,
+  useMemo,
+  useState,
+  useEffect,
+  startTransition
+} from "react";
 import type { MCPServersState, RPCRequest, RPCResponse } from "./";
 import type {
   AgentConnectionError,
@@ -516,7 +524,13 @@ export function useAgent<State>(options: UseAgentOptions<unknown>): Omit<
     const timer = setTimeout(
       () => {
         deleteCacheEntry(cacheKey);
-        setCacheInvalidatedAt(Date.now());
+        // Refreshing the cached query re-suspends at `use()`. Marking the
+        // update as a transition lets React keep the current UI while the
+        // fresh query resolves, instead of unmounting to the Suspense
+        // fallback on every TTL refresh.
+        startTransition(() => {
+          setCacheInvalidatedAt(Date.now());
+        });
       },
       Math.max(0, timeUntilExpiry)
     );
